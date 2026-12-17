@@ -2,7 +2,7 @@
 name: political-economy-translation
 description: 将英文政治经济学文献（马克思主义价值理论、斯拉法/剩余方法、劳动过程理论、金融化、全球价值链、平台劳动等）翻译为中文 Markdown，并做机械对账。输入可为 PDF、已提取的 Markdown、docx；输出段落与源文一一对应、Markdown 结构不变、引用原样、公式统一为 $$…$$ 与 $…$ 的译文；成品只留标题、作者、正文、附录，刊头与声明移入 YAML front matter；一次多篇时一篇交给一个子代理。This skill should be used when translating political-economy papers, book chapters, review essays, or lecture notes into Chinese under strict fidelity constraints, when a MinerU extraction step is needed first, and when a batch of accumulated glossary CSVs has to be consolidated before translating.
 agent_created: true
-version: 2026-11-21.2
+version: 2026-12-17.1
 ---
 
 # 政治经济学文献翻译
@@ -180,13 +180,14 @@ python scripts/zh_quotes.py <stem>_zh.md --inplace               # 2) 引号统�
 python scripts/fidelity_check.py <stem>_原文.md <stem>_zh.md \
     --glossary _work/<stem>_术语.csv --strict                     # 3) 与原文对账
 python scripts/semantic_audit.py <stem>_正文.md <stem>_正文_zh.md -o _work/<stem>_数字核对.md  # 4) 数字
+python scripts/citation_check.py <stem>_原文.md <stem>_zh.md      # 5) 引文作者与马恩流程门禁（返回 1 即停）
 ```
 
 **中文引号是体例，不是可选项**：`"..."`→`“...”`，嵌套沿用 `“……‘……’……”`。`zh_quotes.py` 只动正文，跳过 front matter、参考文献、公式、代码、图片语法与英文所有格撇号（`Dymski's`）；引号数不成对时它会提示——那说明有一处落单。
 
 `fidelity_check.py` 查块级结构、标题层级、列表项、引用块、表格行、图片路径、引用是否原样、`\[` `\(` 是否清零、整段未译、段长异常、术语混用，以及**脚注门禁**（清单存在、每条既有定义又有正文引用、无悬空/孤儿/乱序）。
 
-**引文是不是马恩原话，交给 `_marx_ref` 对一遍**：`marx_quotes.py` 把英文引文对到《马克思恩格斯文集》中文译文，先按引用年份把范围收到对应那一卷（`--anchor vol`，默认）——全库搜时 `(1978: 351)` 会配到第 5 卷，收到第 6 卷才落对。它同时抓带引号的串与**没有引号、末尾只缀 `(1978: 357)` 的裸段落**（长引文在提取稿里的常态）。**引号体例与引用体例都要先看一眼**：Sage／T&F 的英式排版通篇单引号 `‘…’`（脚本自带扫描，引擎只认双引号），引用串则有 `(1978: 357)`、`(Marx [1867] 1976: 173)`、`(Marx, 1987a [1872]: 90)` 三种写法，最后一种年份后不接冒号、锚定靠方括号里的首版年——遇到 MEGA 体例记得把版刻年一并写进 `--years`。判据不是分数（作者引 Penguin 版、文集底本是 MECW，对得上也常只得 0.2–0.5），而是**卷次与引用年份是否相符、同篇引文章是否集中、前两名候选分不分得开、引文里的数字对不对**。引到**未入库的卷**（如 1973 年 Penguin《大纲》，中文在第 8 卷）时，`锚定` 列会写「缺卷·全库」并把该行压到「低」——那行是全库搜出来的巧合，不要用。
+**引文是不是马恩原话，交给 `_marx_ref` 对一遍**：`marx_quotes.py` 把英文引文对到《马克思恩格斯文集》中文译文，先按引用年份把范围收到对应那一卷（`--anchor vol`，默认）——全库搜时 `(1978: 351)` 会配到第 5 卷，收到第 6 卷才落对。它同时抓带引号的串与**没有引号、末尾只缀 `(1978: 357)` 的裸段落**（长引文在提取稿里的常态）。**引号体例与引用体例都要先看一眼**：Sage／T&F 的英式排版通篇单引号 `‘…’`（脚本自带扫描，引擎只认双引号），引用串则有 `(1978: 357)`、`(Marx [1867] 1976: 173)`、`(Marx, 1987a [1872]: 90)` 三种写法，最后一种年份后不接冒号、锚定靠方括号里的首版年——遇到 MEGA 体例记得把版刻年一并写进 `--years`。判据不是分数（作者引 Penguin 版、文集底本是 MECW，对得上也常只得 0.2–0.5），而是**卷次与引用年份是否相符、同篇引文章是否集中、前两名候选分不分得开、引文里的数字对不对**。引到**未入库的卷**（如 1973 年 Penguin《大纲》，中文在第 8 卷）时，`锚定` 列会写「缺卷·全库」并把该行压到「低」——那行是全库搜出来的巧合，不要用。**跑之前先看本文参考文献**：默认只认 Penguin《资本论》1976/1978/1981，遇到 `Marx 1992. Capital. Volume One` 这类版次必须显式传 `--years 1978,1981,1992 --map 1978=6,1981=7,1992=5`；Sage 的逗号页码体例 `(Marx 1978, 190)`、`(Marx, 1992, 931)`、`(2021, 261)` 现已能解析（此前只认冒号，会报“找不到带年份引文”并把整篇漏掉）。**`_work/<stem>_马恩引文.csv` 没跑出来、没有采用/备注表，`citation_check.py` 会返回 1，不交付。**
 
 **引擎给的译文要裁**：它会把命中句与前后句拼起来打分，返回的「文集译文」常比引文本身长得多。CSV 的 `裁句提示` 按字数比标出（英译中正常 1.6–2.0 倍，超 2.6 倍就是带了引文之外的上下文），但**哪几句才算引文范围脚本判不了**——要读英文引文与中文候选逐条裁定，写进采用表（`marx_adopt.py` 转成决定表）。**引文默认直接用文集译文**，不再另译。三种情况不要硬套：文集里没有这一句（多为作者转述）、文集中文本身残缺、文集译文在此语境读不通——都写进 `说明`。只产 CSV，**不要产双语对照 md，也不要用 annotate 回填**。详见 [references/marx-ref.md](references/marx-ref.md)。
 
@@ -196,6 +197,7 @@ python scripts/semantic_audit.py <stem>_正文.md <stem>_正文_zh.md -o _work/<
 - **否定、限定、逻辑不要交给脚本。** 试过：Saros2014 报 11 处，逐条核完 6–8 处是误报（`thus far` 被当因果 `thus`、"自从"义的 `since` 被当因果、`must` 译成"还须"被判漏译）。补词表修不掉——同一个词在不同位置承担不同语义功能，字符串匹配看不见。
 - **语义偏离只能读**，方法见 [references/semantic-review.md](references/semantic-review.md)：逐段读、只给"通过/偏离/疑点"三种结论、偏离必须贴原文与译文两段。**更好的做法是换个执行者**：把原文与译文交给独立上下文的子任务，不给它翻译过程与术语决策，让它按三态结论逐段列段号、写文件，不接受"整体准确"。实测它报出的一个疑点是真的（`given the organic composition of capital` 译作"就资本有机构成而言"，丢了"在 q 既定时"这层限定）。但它消除的只是"我刚译完所以我觉得对"，不是模型的能力边界。
 - **脚本通过不等于译文合格**：块级结构发现不了段内增删（靠段长启发式兜底，而启发式会误报），也不能判断译文对不对、术语准不准、中文通不通。
+- **引文作者门禁**：`python scripts/citation_check.py <原文.md> <译文.md>` 拦“括号里只剩年份/同上”（`（2021, 261）` 必须写成 `（Burns 2021, 261）`；`（同上）` 展开为作者年份页）；原文有马恩署名引用时还核对 `_work/<stem>_马恩引文.csv` 与采用/备注表是否存在。**原文若引马克思、恩格斯却不跑 `marx_quotes.py`，不算完成。**
 
 **口径要分清**：块结构、引用、公式残留、正文卫生、脚注门禁是真硬校验（`--strict` 返回 1）；疑似未译段、段长异常、术语一致、语体是建议性发现（误报多，只打印不拦）；要零容忍加 `--strict-soft`。
 
@@ -215,6 +217,12 @@ python scripts/semantic_audit.py <stem>_正文.md <stem>_正文_zh.md -o _work/<
 同一处被两个来源给出冲突建议（术语表要 A、语义审读要 B）时，不要挑一个、也不要折中成第三种：进 `_work/<stem>_精校冲突.csv` 交人裁决。
 
 收据写成**段号区间**，写清每层各几条，让人一眼看出有没有跳段：`精校覆盖 §1–§58（L1 偏离 5、疑点 2、L2 26、L3 9、驳回 7）`。完整判据、错误裁决表与冲突处理见 [references/refinement.md](references/refinement.md)。
+
+### 句法通读（L2 硬门，交付前必做）
+
+语义读准、结构对账通过之后，逐段再查**句子成分是否成立**：名单/同位语后直接接谓语、并列项只剩名词、主谓搭配不当、介词被拆、悬垂指代、主语范围过宽、因果倒置等，都属于这一关。典型反例与十类病句清单见 [references/syntax-polish.md](references/syntax-polish.md)。
+
+执行方式：让一个**没参与翻译的独立子任务**读原文与译文，只报语法/成分/通顺问题（每条带段号、现句、问题、改法），不收“整体通顺”；逐条回译文确认后做最小编辑，再跑第 4 步全套与 `citation_check.py`。收据写 `句法审读覆盖 §1–§N，修 x 处`。**不要用润色改限定词、术语、数字与块结构**；拿不准的去向是语义审读，不是多改一笔。
 
 ## 第 5 步：审校清单与回填
 
@@ -251,6 +259,8 @@ python scripts/review_apply.py --target <stem>_zh.md --glossary _work/<stem>_术
 
 **再把句子里的人名补成中文名**：`python scripts/zh_cite_names.py <stem>_zh.md --apply`。判据只有一条——**这个名字在句子里有没有职务**：有（主语、宾语、定语、"用……的话说"）就译，写成 `斯蒂德曼（Steedman, 1977: ch. 6）`；没有、只是标出处，纯括号照抄原文 `（Marx 1992: 534）`，**一个字都不动**。脚本只做前者（`--brackets` 是给普及本留的例外开关，默认关）。规则全文见 [references/translation-rules.md](references/translation-rules.md) 规则 4「学者姓名：句中留中文，括号附原名」。译名从 `verified_names.csv` 取，查不到不猜、列进 `_work/<stem>_人名待补.md`，补表后重跑（幂等）。
 
+**再跑引文门禁**：`python scripts/citation_check.py <stem>_原文.md <stem>_zh.md`。`（2021, 261）` 这类缺英文作者的括注必须补成 `（Burns 2021, 261）`；`（同上）` 展开为“作者 年份, 页码”。原文引了马恩时确认 `_work/<stem>_马恩引文.csv` 与采用/备注表在档、`review_queue.py --marx ...` 已跑过。
+
 **再确认一遍成品是干净的**：`python scripts/strip_meta.py <stem>_zh.md --check` 应该返回 0（没有可剔的块）；残留 `©`、`doi.org`、`JEL`、`关键词`、`作者简介` 说明第 1 步漏跑了。成品的样子是：**标题 → 作者行 → 摘要 → 正文 → 附录 → 参考文献**，没有别的。
 
 产物清单、YAML 元信息（著录信息全在这里：卷期页码、DOI、版权、关键词、JEL、资助）、发布口径的完整清单与归档、对话回复内容，见 [references/delivery.md](references/delivery.md)。
@@ -274,7 +284,7 @@ python scripts/verify_pdf.py _work/pdf/paper.pdf --tex _work/pdf/paper.tex \
 
 ### 可选：公众号版
 
-`python scripts/build_wechat.py <stem>_zh.md <输出目录>` 出可直接粘贴的排版稿（**去标题、去作者行**、去参考文献、脚注改就地引用框、正文保留上标、表格压进 637px、**公式渲染成内联 SVG**）。公式这条路只有在浏览器里才走得通——微信过滤 `<script>`，`$…$` 粘过去就是字面美元符；脚本把公式留成占位符，把 MathJax 内联进 HTML，打开页面时渲染，复制按钮取渲染后的 DOM。六条结构约束（`fontCache:none`、不靠 `transform`、尺寸写 `style`、**块级公式必须 `<p>` 内嵌行内 svg** 否则微信前后加空行）与两个已知限制（二次编辑易丢公式、公式多时 Chrome 粘贴可能卡）见 [references/wechat.md](references/wechat.md)。**白名单与内联样式**——`<style>`/class 会被编辑器整段删掉，所以样式必须写在 `style=""` 里、单位必须 px；粘贴方法与两道自检见 [references/wechat.md](references/wechat.md)。
+`python scripts/build_wechat.py <stem>_zh.md <输出目录>` 出可直接粘贴的排版稿（**去标题、去作者行**、去参考文献、脚注改就地引用框、正文保留上标、表格压进 637px、**公式渲染成内联 SVG**）。**编者按只进 HTML**：加 `--editor-note` 会在公众号版摘要前插入“编者按”与默认占位段，`--editor-note "正文"` 用自定义文字；主译稿与 `wechat_article.md` 均不写编者按。公式这条路只有在浏览器里才走得通——微信过滤 `<script>`，`$…$` 粘过去就是字面美元符；脚本把公式留成占位符，把 MathJax 内联进 HTML，打开页面时渲染，复制按钮取渲染后的 DOM。六条结构约束（`fontCache:none`、不靠 `transform`、尺寸写 `style`、**块级公式必须 `<p>` 内嵌行内 svg** 否则微信前后加空行）与两个已知限制（二次编辑易丢公式、公式多时 Chrome 粘贴可能卡）见 [references/wechat.md](references/wechat.md)。**白名单与内联样式**——`<style>`/class 会被编辑器整段删掉，所以样式必须写在 `style=""` 里、单位必须 px；粘贴方法与两道自检见 [references/wechat.md](references/wechat.md)。
 
 ## 第 7 步：回挂 Zotero（有 PDF 时）
 
@@ -307,9 +317,10 @@ python scripts/zotero_attach.py --batch . --strict                        # 多�
 | `scripts/filter_terms.py` | 剔除通用词与噪声，按证据强度分主表与待核 | `--names`、`--min-docs`、`--keep-more` |
 | `scripts/zh_quotes.py` | ASCII 引号 → 中文引号，跳过 front matter／参考文献／公式／代码 | `--inplace`、`--check`、`--all` |
 | `scripts/zh_cite_names.py` | 句中人名补中文名：`Steedman（1977）` → `斯蒂德曼（Steedman, 1977）`；纯括号引用 `（Marx 1992: 534）` 默认不动。译名只从 `verified_names.csv` 取，查不到列清单不猜 | `--apply`、`--brackets`、`--glossary`、`--report` |
+| `scripts/citation_check.py` | 交付前引文门禁：扫译文裸年份/“同上”括注，要求补英文姓；原文有马恩署名引用时核对 `马恩引文.csv` 与采用/备注表在档 | `<原文.md>` `<译文.md>`、`--skip-marx` |
 | `scripts/style_check.py` | 扫口语化痕迹，按句列出可疑处，不自动改 | `-o`、`--max`、`--style` |
 | `scripts/semantic_audit.py` | 按段比对数值：年份、小数、百分比、千分位、页码区间 | `-o` |
-| `scripts/marx_quotes.py` | 把马恩引文对到《文集》译文，带卷次/章/页与可信度；认双/单引号两种引号体例与 MEGA 式引用串 | `--source`、`--target`、`--marxref`、`--years`、`--map`、`--anchor` |
+| `scripts/marx_quotes.py` | 把马恩引文对到《文集》译文，带卷次/章/页与可信度；认双/单引号、Sage 逗号页码 `(Marx 1978, 190)`、MEGA 式引用串；带作者名者只收 Marx/Engels | `--source`、`--target`、`--marxref`、`--years`、`--map`、`--anchor` |
 | `scripts/marx_adopt.py` | 把裁好的引文译文（采用表）转成 `review_apply.py` 的决定表 | `--quotes`、`--adopt`、`--target` |
 | `scripts/review_queue.py` | 生成待校对清单：术语不一致、候选、人工判断项、马恩引文 | `--glossary`、`--manual`、`--init-manual`、`--marx`、`--marx-note` |
 | `scripts/review_apply.py` | 执行人的意见：改术语表与译文、重跑校验、登记已决、重生成清单 | `--decisions`、`--resolved`、`--manifest`、`--suggest` |
@@ -372,6 +383,7 @@ python scripts/zotero_attach.py --batch . --strict                        # 多�
 | [references/terminology.md](references/terminology.md) | 建立项目术语表、裁决争议译法、扩充总表时 |
 | [references/terminology-growth.md](references/terminology-growth.md) | 想从零系统积累核心术语表、判断某个词该不该进表时 |
 | [references/marx-ref.md](references/marx-ref.md) | 有马恩引文、要核对文集译文、判断匹配可信度时 |
+| [references/syntax-polish.md](references/syntax-polish.md) | 交付前句法通读：十类病句、独立子任务执行、复检与引文门禁 |
 | [references/mineru.md](references/mineru.md) | 需要从 PDF 提取、token 配置出问题、参考文献切分时 |
 | [references/footnotes.md](references/footnotes.md) | 第 1 步脚注恢复；判断交叉验证结果、编号冲突、跨页续文时 |
 | [references/pdf-latex.md](references/pdf-latex.md) | 用户要 PDF 时；编译、页底脚注、验收清单与排版坑 |

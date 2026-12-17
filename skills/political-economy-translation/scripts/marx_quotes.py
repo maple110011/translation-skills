@@ -59,6 +59,12 @@ YEAR_RE = re.compile(r"(?<!\d)(\d{4})(?!\d)")
 BRACKET_YEAR = re.compile(r"\[\s*(\d{4})\s*\]")
 PAGE_AFTER_COLON = re.compile(r"[:：]\s*([^:：]{1,40})$")
 PAGE_AFTER_P = re.compile(r",\s*p{1,2}\.\s*([\divxlIVXLC\u2013\u2014\-,\s]{1,40})$")
+# Sage / 本刊体例：`(Marx 1978, 190)`、`(Marx, 1992, 931)`、`(2021, 261)`。
+# 在英文里常是“叙述作者在句内、括号只剩年份页码”的写法；不认它，整篇
+# 的马恩引文会一条也抓不到（脚本直接报“没找到带年份引用的英文引文”）。
+PAGE_AFTER_COMMA = re.compile(
+    r",\s*(\d+(?:[a-z]{0,2})?\.?(?:/\d+(?:[a-z]{0,2})?)?"
+    r"(?:\s*[\u2013\u2014-]\s*\d+(?:[a-z]{0,2})?\.?)?)$")
 PAREN = re.compile(r"[（(]([^（）()]{3,120})[）)]")
 # 引用尾部的译者补注不是文献标签，比对与解析前先剥掉
 # （`1978: 357, emphasis added` 的年份页码仍要认得出来）。
@@ -92,7 +98,8 @@ def parse_cite(text):
         if s2 == s:
             break
         s = s2
-    m = PAGE_AFTER_COLON.search(s) or PAGE_AFTER_P.search(s)
+    m = (PAGE_AFTER_COLON.search(s) or PAGE_AFTER_P.search(s)
+         or PAGE_AFTER_COMMA.search(s))
     if not m:
         return None
     page = m.group(1).strip()
@@ -108,8 +115,10 @@ def parse_cite(text):
     orig = BRACKET_YEAR.search(head)
     plain = [y for i, y in years if not any(a <= i < b for a, b in brackets)]
     year = plain[-1] if plain else (orig.group(1) if orig else years[-1][1])
+    who = re.sub(r"\[[^\]]*\]", "", head)
+    who = re.split(r"(?:19|20)\d{2}", who)[0].strip(" ,;")
     return {"year": year, "orig": orig.group(1) if orig else "",
-            "page": page, "label": label}
+            "page": page, "label": label, "who": who}
 
 
 def pick_year(cite, years):
@@ -121,6 +130,18 @@ def pick_year(cite, years):
         if y and y in years:
             return y
     return ""
+
+
+def cite_is_marx(cite):
+    """引用串里写了作者姓氏时，只认马克思／恩格斯。
+
+    否则 `(Resch 1992, 109)` 会因为年份 1992 落在 --years 里被误当成马恩引文。
+    只写年份与页码的 `(1992, 931)` 没有作者可判，仍交给 --years / --map。"""
+    who = (cite or {}).get("who", "").strip()
+    if not who:
+        return True
+    names = [x.strip().lower() for x in re.split(r"\s*(?:,|;| and | & )\s*", who) if x.strip()]
+    return bool(names) and all(n in ("marx", "engels") for n in names)
 
 
 def volume_for(q, vmap):
@@ -413,7 +434,7 @@ def find_quotes(md, quotes_mod, years):
         label = (c.get("citation") or "").strip() or (tc[1]["label"] if tc else "")
         parsed = parse_cite(label) if label else None
         year = pick_year(parsed, years)
-        if not text or not year:
+        if not text or not year or (parsed and not cite_is_marx(parsed)):
             return None
         return {"kind": kind or ("block" if c["kind"] == "block" else "quoted"),
                 "line": c.get("line", 0), "text": text,
@@ -433,7 +454,7 @@ def find_quotes(md, quotes_mod, years):
             continue
         start, parsed = tc
         year = pick_year(parsed, years)
-        if not year:
+        if not year or not cite_is_marx(parsed):
             continue
         body = b[:start].strip()
         if len(body) < 50:

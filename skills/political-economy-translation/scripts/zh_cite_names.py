@@ -45,7 +45,7 @@ CITE = re.compile(r"[（(]([^（）()\n]{0,160}?(?:19|20)\d{2}[^（）()\n]{0,60
 # 括号里只有年份（可能带 `: ch. 6` 这类定位符），没有字母，否则就是已处理过的形态。
 NARR = re.compile(r"(?P<sp>[ \t]*)"
                   r"(?P<name>[A-Z][A-Za-zÀ-ÿ\'\-]{1,20}|[\u4e00-\u9fff]{2,6})"
-                  r"\s*[（(](?P<inner>(?:19|20)\d{2}[a-z]?(?::[^（）()\n]{0,40})?)[）)]")
+                  r"\s*[（(](?P<inner>(?:19|20)\d{2}[a-z]?(?:[,，:：][^（）()\n]{0,40})?)[）)]")
 GROUP = re.compile(r"^\s*(?P<names>.*?)\s*(?P<year>(?:19|20)\d{2}[a-z]?)\s*(?P<tail>[:：].*)?$", re.S)
 CJK = re.compile(r"[\u4e00-\u9fff]")
 LATIN = re.compile(r"[A-Za-z]")

@@ -3,7 +3,8 @@
 """把交付译稿转换成可直接粘贴进微信公众号编辑器的片段。
 
 用法：
-    python build_wechat.py <译稿.md> <输出目录>
+    python build_wechat.py <译稿.md> <输出目录> [--math=on|off]
+    python build_wechat.py <译稿.md> <输出目录> --editor-note ["编者按文字"]
 
 输出：
     wechat_article.html   完整网页（可预览，点按钮复制）
@@ -43,6 +44,7 @@ import html
 import os
 import re
 import sys
+import argparse
 
 try:
     import yaml
@@ -142,7 +144,7 @@ SECTIONISH = re.compile(
     r"^(?:摘\s*要|abstract|关键词|key\s*words?|引\s*言|introduction|绪\s*论|"
     r"结\s*论|conclusions?|附\s*录|appendix|参考文献|references|"
     r"\d+(?:\.\d+)*[.、\s])", re.I)
-BYLINE_CJK = re.compile(r"^[\u4e00-\u9fff·]{2,4}(?:\s*[、,，和]\s*[\u4e00-\u9fff·]{2,4}){0,5}$")
+BYLINE_CJK = re.compile(r"^[\u4e00-\u9fff·]{2,8}(?:\s*[、,，和]\s*[\u4e00-\u9fff·]{2,8}){0,5}$")
 
 
 def strip_lead(body: str):
@@ -713,6 +715,18 @@ def render_figures(figs):
     return sec("".join(cells), "margin:18px 0 8px;text-align:center;line-height:0;")
 
 
+DEFAULT_EDITOR_NOTE = "【编者按占位】此处预留编者按内容，请自行填写替换。"
+
+
+def insert_editor_note(blocks, text):
+    """在“摘要”标题前插入编者按；只用于 HTML 版，不写回 Markdown。"""
+    note = [("h2", "编者按"), ("p", text)]
+    for i, (kind, payload) in enumerate(blocks):
+        if kind == "h2" and str(payload).strip() in ("摘要", "Abstract", "摘 要"):
+            return blocks[:i] + note + blocks[i:]
+    return note + blocks
+
+
 def build(meta, blocks, translator, editor, math=None):
     if translator and editor and translator == editor:
         by = f"翻译&amp;编辑：{html.escape(translator)}"
@@ -933,20 +947,18 @@ def self_check(inner):
 
 
 def main(argv):
-    flags = [a for a in argv[1:] if a.startswith("--")]
-    pos = [a for a in argv[1:] if not a.startswith("--")]
-    if len(pos) < 2:
-        print(__doc__)
-        return 2
-    src, outdir = pos[0], pos[1]
-    math_mode = "on"
-    for f in flags:
-        if f.startswith("--math="):
-            math_mode = f.split("=", 1)[1]
-    if math_mode not in ("on", "off"):
-        print("--math 只接受 on / off")
-        return 2
-
+    ap = argparse.ArgumentParser(description="把交付译稿转换成可直接粘贴进微信公众号编辑器的片段")
+    ap.add_argument("src", help="译稿 Markdown")
+    ap.add_argument("outdir", help="输出目录")
+    ap.add_argument("--math", choices=("on", "off"), default="on",
+                    help="公式渲染开关（默认 on）")
+    ap.add_argument("--editor-note", nargs="?", const=DEFAULT_EDITOR_NOTE, default=None,
+                    metavar="TEXT",
+                    help="在 HTML 摘要前插入“编者按”（不给 TEXT 用占位内容）；"
+                         "只进 wechat_article.html，不写 wechat_article.md")
+    args = ap.parse_args(argv[1:])
+    src, outdir = args.src, args.outdir
+    math_mode = args.math
     text = open(src, encoding="utf-8").read()
     meta, body = split_front(text)
     translator = str(meta.get("translator") or "").strip()
@@ -954,10 +966,13 @@ def main(argv):
     os.makedirs(outdir, exist_ok=True)
 
     defs, blocks, math = prepare(body, math_mode=math_mode)
-    inner = build(meta, blocks, translator, editor, math)
+    html_blocks = blocks
+    if args.editor_note is not None:
+        html_blocks = insert_editor_note(blocks, args.editor_note)
+    inner = build(meta, html_blocks, translator, editor, math)
 
     problems = self_check(inner)
-    errs, warns = audit_notes(defs, blocks, inner)
+    errs, warns = audit_notes(defs, html_blocks, inner)
     if problems or errs:
         print("自检未通过：")
         for p in problems + errs:
@@ -973,6 +988,7 @@ def main(argv):
     p1 = os.path.join(outdir, "wechat_article.html")
     open(p1, "w", encoding="utf-8").write(page(inner, title, has_math=bool(math)))
     p2 = os.path.join(outdir, "wechat_article.md")
+    # Markdown 备份不写编者按：编者按只进公众号 HTML 版面。
     open(p2, "w", encoding="utf-8").write(
         to_markdown(meta, blocks, translator, editor, math))
     print("写出：", p1)

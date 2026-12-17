@@ -50,6 +50,11 @@ def cite_cases():
     return [
         ("(1978: 357)", "1978", "", "357"),
         ("(1978: 580).", "1978", "", "580"),
+        ("(Marx 1978, 190)", "1978", "", "190"),
+        ("(Marx, 1992, 931)", "1992", "", "931"),
+        ("(2021, 261)", "2021", "", "261"),
+        ("(1980, 94/95)", "1980", "", "94/95"),
+        ("(Rey 1971, 468ff.)", "1971", "", "468ff."),
         ("(Marx 1990: 448, emphasis added)", "1990", "", "448"),
         ("(Marx [1867] 1976: 173–6)", "1976", "1867", "173–6"),
         ("(Marx, 1987a [1872]: 90)", "1987", "1872", "90"),
@@ -112,6 +117,11 @@ def main():
             check(f"parse_cite {text} 年份", got["year"] == year, f"{got['year']} ≠ {year}")
             check(f"parse_cite {text} 首版年", got["orig"] == orig, f"{got['orig']} ≠ {orig}")
             check(f"parse_cite {text} 页码", got["page"] == page, f"{got['page']} ≠ {page}")
+
+    # 作者过滤：同一年份的其他作者不能被 --years 误吸进马恩引文集合
+    check("作者是 Marx 才收", mq.cite_is_marx(mq.parse_cite("(Marx 1978, 190)")))
+    check("作者是 Resch 要挡掉", not mq.cite_is_marx(mq.parse_cite("(Resch 1992, 109)")))
+    check("无作者年份交给 --years", mq.cite_is_marx(mq.parse_cite("(1978, 190)")))
 
     for q, vmap, expect in volume_cases():
         got = mq.volume_for(q, vmap)
