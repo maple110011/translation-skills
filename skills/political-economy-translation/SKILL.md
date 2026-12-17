@@ -284,7 +284,7 @@ python scripts/verify_pdf.py _work/pdf/paper.pdf --tex _work/pdf/paper.tex \
 
 ### 可选：公众号版
 
-`python scripts/build_wechat.py <stem>_zh.md <输出目录>` 出可直接粘贴的排版稿（**去标题、去作者行**、去参考文献、脚注改就地引用框、正文保留上标、表格压进 637px、**公式渲染成内联 SVG**）。**编者按只进 HTML**：加 `--editor-note` 会在公众号版摘要前插入“编者按”与默认占位段，`--editor-note "正文"` 用自定义文字；主译稿与 `wechat_article.md` 均不写编者按。公式这条路只有在浏览器里才走得通——微信过滤 `<script>`，`$…$` 粘过去就是字面美元符；脚本把公式留成占位符，把 MathJax 内联进 HTML，打开页面时渲染，复制按钮取渲染后的 DOM。六条结构约束（`fontCache:none`、不靠 `transform`、尺寸写 `style`、**块级公式必须 `<p>` 内嵌行内 svg** 否则微信前后加空行）与两个已知限制（二次编辑易丢公式、公式多时 Chrome 粘贴可能卡）见 [references/wechat.md](references/wechat.md)。**白名单与内联样式**——`<style>`/class 会被编辑器整段删掉，所以样式必须写在 `style=""` 里、单位必须 px；粘贴方法与两道自检见 [references/wechat.md](references/wechat.md)。
+`python scripts/build_wechat.py <stem>_zh.md <输出目录>` 出可直接粘贴的排版稿（**去标题、去作者行**、去参考文献、脚注改就地引用框、**同段多注合并在一个框内分行**、正文保留上标、表格压进 637px、**公式渲染成内联 SVG**）。**编者按只进 HTML**：加 `--editor-note` 会在公众号版摘要前插入“编者按”与默认占位段，`--editor-note "正文"` 用自定义文字；主译稿与 `wechat_article.md` 均不写编者按。公式这条路只有在浏览器里才走得通——微信过滤 `<script>`，`$…$` 粘过去就是字面美元符；脚本把公式留成占位符，把 MathJax 内联进 HTML，打开页面时渲染，复制按钮取渲染后的 DOM。六条结构约束（`fontCache:none`、不靠 `transform`、尺寸写 `style`、**块级公式必须 `<p>` 内嵌行内 svg** 否则微信前后加空行）与两个已知限制（二次编辑易丢公式、公式多时 Chrome 粘贴可能卡）见 [references/wechat.md](references/wechat.md)。**白名单与内联样式**——`<style>`/class 会被编辑器整段删掉，所以样式必须写在 `style=""` 里、单位必须 px；粘贴方法与两道自检见 [references/wechat.md](references/wechat.md)。
 
 ## 第 7 步：回挂 Zotero（有 PDF 时）
 

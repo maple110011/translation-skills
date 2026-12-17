@@ -20,7 +20,7 @@
 处理规则（与发布口径一致）：
 1. 去掉标题（微信后台有独立标题栏）
 2. 去掉参考文献整节
-3. 脚注移到所注段落之后，用引用框呈现；正文保留上标标记
+3. 脚注移到所注段落之后，用引用框呈现；正文保留上标标记；同一段有多个脚注时合并进同一个引用框、框内分行排列
 4. 开头两行：翻译&编辑 / 文献来源（APA 7）
 
 脚注的写法在各条流程里并不统一，本脚本一律先归一、再挂载，不要求上游
@@ -620,6 +620,22 @@ def note(n, text):
         "color:#6a655e;text-align:justify;")
 
 
+def note_group(items):
+    """同一段挂多条脚注：一个引用框内分行排列，不画成几个独立框。"""
+    rows = []
+    for i, (n, text) in enumerate(items):
+        mb = "0" if i == len(items) - 1 else "7px"
+        rows.append(
+            f'<section style="margin:0 0 {mb};font-size:13.5px;line-height:1.8;'
+            'color:#6a655e;text-align:justify;">'
+            f'<strong style="color:{ACCENT};font-weight:600;">注 {n}</strong>　'
+            f'{inline(text)}</section>')
+    return sec("".join(rows),
+               f"margin:0 0 20px;padding:11px 14px;background:{NOTE_BG};"
+               f"border-left:3px solid {NOTE_BD};font-size:13.5px;line-height:1.8;"
+               "color:#6a655e;text-align:justify;")
+
+
 def render_table(rows):
     cells = [[c.strip() for c in r.strip().strip("|").split("|")] for r in rows]
     cells = [r for r in cells if not all(re.fullmatch(r":?-{2,}:?", c) for c in r)]
@@ -740,8 +756,25 @@ def build(meta, blocks, translator, editor, math=None):
         f"margin:0 0 26px;padding:0 0 16px;border-bottom:1px solid {RULE};"
         "font-size:13px;")
 
+    # 同一段后的连续 note 块并成一组（一个引用框内多行）
+    render_blocks = []
+    i = 0
+    while i < len(blocks):
+        kind, payload = blocks[i]
+        if kind == "note":
+            grp = [payload]
+            i += 1
+            while i < len(blocks) and blocks[i][0] == "note":
+                grp.append(blocks[i][1])
+                i += 1
+            render_blocks.append(("note_group" if len(grp) > 1 else "note",
+                                  grp if len(grp) > 1 else grp[0]))
+            continue
+        render_blocks.append((kind, payload))
+        i += 1
+
     parts = []
-    for kind, payload in blocks:
+    for kind, payload in render_blocks:
         if kind == "h2":
             parts.append(heading(payload, 2))
         elif kind == "h3":
@@ -754,6 +787,8 @@ def build(meta, blocks, translator, editor, math=None):
             parts.append(para(payload))
         elif kind == "note":
             parts.append(note(*payload))
+        elif kind == "note_group":
+            parts.append(note_group(payload))
         elif kind == "list":
             parts.append(sec("".join(
                 f'<section style="margin:0 0 6px;line-height:1.8;color:{INK};">'
